@@ -45,7 +45,7 @@ docker-compose.yml
    `docker compose exec api python -m app.create_founder --email founder@example.com`.
    The password is entered through a hidden prompt and is never stored in the repository.
 5. API health: http://localhost:8000/health
-6. API docs: http://localhost:8000/docs
+6. API docs: http://localhost:8000/docs\n7. Identity tests: `cd services/api && pip install -r requirements-dev.txt && pytest`
 
 For local HTTP development, `HUN_COOKIE_SECURE=false` is set in the example configuration. HTTPS deployments must set it to `true` and configure the exact production web origin in `HUN_ALLOWED_ORIGINS`.
 
