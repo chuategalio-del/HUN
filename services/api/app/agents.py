@@ -61,6 +61,11 @@ def _agent(authorization: str | None):
         raise HTTPException(status_code=401, detail="Invalid or inactive agent credential")
     return row
 
+class AgentArtifactInput(BaseModel):
+    kind: str = Field(pattern="^(result|plan|note|reference)$")
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=200000)
+
 class ProvisionInput(BaseModel):
     principal_key: str = Field(pattern="^[a-z][a-z0-9_-]{2,63}$")
     role: str
@@ -220,3 +225,47 @@ def revoke_agent(principal_key: str, request: Request):
             (principal_key, row["role"], "Revoked by Founder " + founder),
         )
     return {"principal_key": principal_key, "status": "revoked"}
+
+@router.post("/tasks/{task_id}/artifacts", status_code=status.HTTP_201_CREATED)
+def submit_task_artifact(task_id: UUID, payload: AgentArtifactInput, authorization: str | None = Header(default=None)):
+    agent = _agent(authorization)
+    decision = evaluate(agent["role"], "work.submit")
+    if not decision.allowed:
+        raise HTTPException(status_code=403, detail=decision.reason)
+    with _connect() as conn:
+        task = conn.execute(
+            """SELECT id, status FROM hun_tasks
+               WHERE id=%s AND assigned_role=%s FOR UPDATE""",
+            (task_id, agent["role"]),
+        ).fetchone()
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found for this agent")
+        if task["status"] != "running":
+            raise HTTPException(status_code=409, detail="Task must be running before submitting a result")
+        workspace = conn.execute(
+            """SELECT id FROM hun_workspaces
+               WHERE task_id=%s AND agent_role=%s AND status='active'
+               ORDER BY updated_at DESC LIMIT 1""",
+            (task_id, agent["role"]),
+        ).fetchone()
+        if workspace is None:
+            raise HTTPException(status_code=409, detail="No active workspace is linked to this task and role")
+        artifact = conn.execute(
+            """INSERT INTO hun_workspace_artifacts(workspace_id, kind, title, content, created_by)
+               VALUES (%s,%s,%s,%s,%s)
+               RETURNING id, workspace_id, kind, title, created_at""",
+            (workspace["id"], payload.kind, payload.title, payload.content, agent["principal_key"]),
+        ).fetchone()
+        conn.execute("UPDATE hun_workspaces SET updated_at=now() WHERE id=%s", (workspace["id"],))
+        conn.execute("UPDATE hun_tasks SET status='review', updated_at=now() WHERE id=%s", (task_id,))
+        conn.execute(
+            """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
+               VALUES (%s,%s,'running','review','Agent submitted an artifact for Founder review.')""",
+            (task_id, agent["principal_key"]),
+        )
+        conn.execute(
+            """INSERT INTO hun_agent_runtime_audit(principal_key, action, resource, decision, reason)
+               VALUES (%s,'work.submit',%s,'allow','Submitted bounded text artifact for Founder review.')""",
+            (agent["principal_key"], str(task_id)),
+        )
+    return {"artifact": artifact, "task_status": "review"}
