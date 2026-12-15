@@ -42,6 +42,7 @@ jobs:
         working-directory: .
         run: |
           docker compose up -d --build --wait sandbox
+          set +e
           docker compose exec -T sandbox python - <<'PY'
           import json
           import socket
@@ -65,12 +66,16 @@ jobs:
           """)
           s.sendall(json.dumps({"request_id":"ci-sandbox","language":"python","code":code}).encode() + b"\n")
           result = json.loads(s.makefile("rb").readline())
-          assert result["exit_code"] == 0, result
+          print(result)
+          assert result.get("exit_code") == 0, result
           assert "uid=0" not in result["stdout"], result
           assert "NO_NETWORK" in result["stdout"], result
           assert "ROOTFS_READ_ONLY" in result["stdout"], result
           print(result["stdout"])
           PY
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then docker compose logs sandbox; exit "$status"; fi
       - name: Stop sandbox containers
         if: always()
         working-directory: .
