@@ -63,6 +63,7 @@ jobs:
               print("ROOTFS_WRITABLE")
           except OSError:
               print("ROOTFS_READ_ONLY")
+          print("SOCKET_HIDDEN" if not os.path.exists("/run/hun-sandbox/runner.sock") else "SOCKET_PATH_VISIBLE")
           """)
           s.sendall(json.dumps({"request_id":"ci-sandbox","language":"python","code":code}).encode() + b"\n")
           result = json.loads(s.makefile("rb").readline())
@@ -71,7 +72,16 @@ jobs:
           assert "uid=0" not in result["stdout"], result
           assert "NO_NETWORK" in result["stdout"], result
           assert "ROOTFS_READ_ONLY" in result["stdout"], result
+          assert "SOCKET_HIDDEN" in result["stdout"], result
           print(result["stdout"])
+          s.close()
+          timeout_client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          timeout_client.connect("/run/hun-sandbox/runner.sock")
+          timeout_code = "import time; time.sleep(10)"
+          timeout_client.sendall(json.dumps({"request_id":"ci-timeout","language":"python","code":timeout_code}).encode() + b"\\n")
+          timeout_result = json.loads(timeout_client.makefile("rb").readline())
+          assert timeout_result.get("timed_out") is True, timeout_result
+          print("Sandbox wall-clock timeout enforced")
           PY
           status=$?
           set -e
