@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import router as identity_router
+from app.core import router as core_router
 
 allowed_origins = [
     origin.strip()
@@ -15,7 +16,7 @@ allowed_origins = [
 app = FastAPI(
     title="HUN Core API",
     description="Foundation API for the Hypothetical Universe Network.",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -26,6 +27,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(identity_router)
+app.include_router(core_router)
 
 
 @app.get("/health", tags=["system"])
@@ -42,15 +44,17 @@ async def platform_info():
     return {
         "name": "HUN",
         "full_name": "Hypothetical Universe Network",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "spaces": [
             {"id": "open", "name": "HUN Open", "audience": "customers"},
             {
                 "id": "closed",
                 "name": "HUN Closed",
                 "audience": "founder",
-                "protection": "identity-api-ready; web route integration pending",
+                "protection": "founder-session-required",
             },
         ],
+        "modules": ["identity", "access-control-policy", "core-task-orchestration"],
         "status": "foundation",
     }
+}
