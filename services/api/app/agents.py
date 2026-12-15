@@ -6,11 +6,10 @@ This module does not execute arbitrary code or call external model providers.
 import hashlib
 import os
 import secrets
-from datetime import datetime, timezone
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 
@@ -120,6 +119,8 @@ def available_tasks(authorization: str | None = Header(default=None), limit: int
 @router.post("/tasks/{task_id}/claim")
 def claim_task(task_id: UUID, authorization: str | None = Header(default=None)):
     agent = _agent(authorization)
+    denied = False
+    updated = None
     with _connect() as conn:
         row = conn.execute(
             """SELECT id, goal, status, assigned_role, required_capability
@@ -134,22 +135,25 @@ def claim_task(task_id: UUID, authorization: str | None = Header(default=None)):
                    VALUES (%s,'task.claim',%s,'deny','Task is not queued for this principal role.')""",
                 (agent["principal_key"], str(task_id)),
             )
-            raise HTTPException(status_code=403, detail="Task is not available to this agent")
-        updated = conn.execute(
-            """UPDATE hun_tasks SET status='running', updated_at=now()
-               WHERE id=%s RETURNING id, goal, status, assigned_role, required_capability""",
-            (task_id,),
-        ).fetchone()
-        conn.execute(
-            """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
-               VALUES (%s,%s,'queued','running','Claimed by authenticated AI principal.')""",
-            (task_id, agent["principal_key"]),
-        )
-        conn.execute(
-            """INSERT INTO hun_agent_runtime_audit(principal_key, action, resource, decision, reason)
-               VALUES (%s,'task.claim',%s,'allow','Role-matched task claimed.')""",
-            (agent["principal_key"], str(task_id)),
-        )
+            denied = True
+        else:
+            updated = conn.execute(
+                """UPDATE hun_tasks SET status='running', updated_at=now()
+                   WHERE id=%s RETURNING id, goal, status, assigned_role, required_capability""",
+                (task_id,),
+            ).fetchone()
+            conn.execute(
+                """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
+                   VALUES (%s,%s,'queued','running','Claimed by authenticated AI principal.')""",
+                (task_id, agent["principal_key"]),
+            )
+            conn.execute(
+                """INSERT INTO hun_agent_runtime_audit(principal_key, action, resource, decision, reason)
+                   VALUES (%s,'task.claim',%s,'allow','Role-matched task claimed.')""",
+                (agent["principal_key"], str(task_id)),
+            )
+    if denied:
+        raise HTTPException(status_code=403, detail="Task is not available to this agent")
     return updated
 
 @router.get("/tasks/{task_id}")
