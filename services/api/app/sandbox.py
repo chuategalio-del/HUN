@@ -28,7 +28,7 @@ def _call_runner(payload: dict) -> dict:
             client.connect(path)
             client.sendall(json.dumps(payload).encode("utf-8") + b"\n")
             stream = client.makefile("rb")
-            raw = stream.readline(40_000)
+            raw = stream.readline(100_000)
     except (OSError, TimeoutError) as exc:
         raise HTTPException(status_code=503, detail="Isolated sandbox is unavailable") from exc
     if not raw or len(raw) >= 40_000:
