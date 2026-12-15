@@ -6,7 +6,6 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
-from psycopg.rows import dict_row
 
 from app.agents import _agent, _connect
 from app.access_control import evaluate
@@ -27,11 +26,11 @@ def _call_runner(payload: dict) -> dict:
             client.settimeout(8)
             client.connect(path)
             client.sendall(json.dumps(payload).encode("utf-8") + b"\n")
-            stream = client.makefile("rb")
-            raw = stream.readline(100_000)
+            with client.makefile("rb") as stream:
+                raw = stream.readline(100_000)
     except (OSError, TimeoutError) as exc:
         raise HTTPException(status_code=503, detail="Isolated sandbox is unavailable") from exc
-    if not raw or len(raw) >= 40_000:
+    if not raw or len(raw) >= 100_000:
         raise HTTPException(status_code=502, detail="Invalid sandbox response")
     try:
         result = json.loads(raw)
