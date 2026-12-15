@@ -10,12 +10,14 @@ def test_agent_roles_are_explicit():
 def test_every_agent_role_can_read_assigned_work_only():
     for role in ROLES:
         assert evaluate(role, "work.read").allowed
+        assert evaluate(role, "work.submit").allowed
     assert not evaluate("unknown_agent", "work.read").allowed
 
 def test_role_capabilities_remain_scoped():
     assert "code.write" in ROLE_CAPABILITIES[PrincipalRole.CODE]
     assert "infra.deploy" not in ROLE_CAPABILITIES[PrincipalRole.CODE]
     assert not evaluate("ai_code", "infra.deploy").allowed
+    assert not evaluate("ai_code", "secret.read").allowed
 
 def test_provision_key_format():
     item = ProvisionInput(principal_key="agent_code_01", role="ai_code", display_name="Code Agent")
