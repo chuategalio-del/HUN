@@ -176,3 +176,47 @@ def read_task(task_id: UUID, authorization: str | None = Header(default=None)):
             (agent["principal_key"], str(task_id)),
         )
     return row
+
+@router.post("/{principal_key}/rotate")
+def rotate_credential(principal_key: str, request: Request):
+    founder = _founder(request)
+    secret = "hun_agent_" + secrets.token_urlsafe(40)
+    digest = hashlib.sha256(secret.encode()).hexdigest()
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT role FROM hun_principals WHERE principal_key=%s AND is_active=true",
+            (principal_key,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Active agent principal not found")
+        conn.execute(
+            "UPDATE hun_principals SET token_hash=%s, token_created_at=now() WHERE principal_key=%s",
+            (digest, principal_key),
+        )
+        conn.execute(
+            """INSERT INTO hun_agent_runtime_audit(principal_key, action, resource, decision, reason)
+               VALUES (%s,'agent.credential.rotate',%s,'allow',%s)""",
+            (principal_key, row["role"], "Credential rotated by Founder " + founder),
+        )
+    return {"principal_key": principal_key, "token": secret, "warning": "Previous credential is invalid. Copy this credential now; it cannot be retrieved again."}
+
+@router.post("/{principal_key}/revoke")
+def revoke_agent(principal_key: str, request: Request):
+    founder = _founder(request)
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT role FROM hun_principals WHERE principal_key=%s AND is_active=true",
+            (principal_key,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Active agent principal not found")
+        conn.execute(
+            "UPDATE hun_principals SET is_active=false, token_hash=NULL WHERE principal_key=%s",
+            (principal_key,),
+        )
+        conn.execute(
+            """INSERT INTO hun_agent_runtime_audit(principal_key, action, resource, decision, reason)
+               VALUES (%s,'agent.revoke',%s,'allow',%s)""",
+            (principal_key, row["role"], "Revoked by Founder " + founder),
+        )
+    return {"principal_key": principal_key, "status": "revoked"}
