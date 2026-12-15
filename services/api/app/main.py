@@ -61,4 +61,3 @@ async def platform_info():
         "modules": ["identity", "access-control-policy", "core-task-orchestration", "ai-workspace", "redis-worker-queue", "agent-runtime-identity"],
         "status": "foundation",
     }
-}
