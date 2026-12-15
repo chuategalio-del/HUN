@@ -25,7 +25,25 @@ services:
     ports:
       - "8000:8000"
     depends_on:
+      worker:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://hun:hun_local_dev_only@postgres:5432/hun}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      HUN_WORKER_ID: ${HUN_WORKER_ID:-hun-worker-1}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
       postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
+  postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
