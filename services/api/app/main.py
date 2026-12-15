@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import router as identity_router
 from app.core import router as core_router
+from app.workspace import router as workspace_router
 
 allowed_origins = [
     origin.strip()
@@ -16,7 +17,7 @@ allowed_origins = [
 app = FastAPI(
     title="HUN Core API",
     description="Foundation API for the Hypothetical Universe Network.",
-    version="0.3.0",
+    version="0.4.0",
 )
 
 app.add_middleware(
@@ -28,6 +29,7 @@ app.add_middleware(
 )
 app.include_router(identity_router)
 app.include_router(core_router)
+app.include_router(workspace_router)
 
 
 @app.get("/health", tags=["system"])
@@ -44,7 +46,7 @@ async def platform_info():
     return {
         "name": "HUN",
         "full_name": "Hypothetical Universe Network",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "spaces": [
             {"id": "open", "name": "HUN Open", "audience": "customers"},
             {
@@ -54,7 +56,7 @@ async def platform_info():
                 "protection": "founder-session-required",
             },
         ],
-        "modules": ["identity", "access-control-policy", "core-task-orchestration"],
+        "modules": ["identity", "access-control-policy", "core-task-orchestration", "ai-workspace"],
         "status": "foundation",
     }
 }
