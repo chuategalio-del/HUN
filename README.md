@@ -125,3 +125,27 @@ New Core tasks are now written as `queued` and inserted into a PostgreSQL transa
 Start the stack locally with `docker compose up --build -d`, then apply migrations with `docker compose exec api python -m app.migrate`. The worker runs as a separate process and restarts automatically under Compose.
 
 Remaining infrastructure work: isolated execution sandbox, provider adapters, agent service identities, artifact/blob storage, worker heartbeat/metrics, retry and dead-letter policy, and production deployment. Railway provisioning remains blocked by the current workspace plan resource limit; no paid upgrade or unrelated project mutation has been made.
+
+
+## HUN Agent Runtime v1 — Scoped identities and task claims
+
+Migration `006_agent_runtime.sql` adds hashed agent credentials and append-only runtime audit records. No AI principal is automatically created or activated.
+
+Founder-only identity controls (require a valid Founder session and an exact allowed `Origin`):
+
+- `POST /v1/agents/provision` — create a new role-scoped principal and issue a random bearer token once. The plaintext token is never stored and cannot be retrieved later.
+- `POST /v1/agents/{principal_key}/rotate` — invalidate the previous token and issue a replacement once.
+- `POST /v1/agents/{principal_key}/revoke` — deactivate the principal and invalidate its credential.
+
+Agent endpoints use `Authorization: Bearer <token>`:
+
+- `GET /v1/agents/me` — inspect the authenticated principal.
+- `GET /v1/agents/tasks/available` — list queued tasks assigned to that principal's role.
+- `POST /v1/agents/tasks/{task_id}/claim` — atomically claim a role-matched queued task; records task and security audit events.
+- `GET /v1/agents/tasks/{task_id}` — read only tasks assigned to the authenticated role.
+
+All nine AI roles receive only the `work.read` baseline needed to discover their assigned work. Other capabilities remain role-specific and the policy evaluator denies unknown actions. The agent API does not grant Founder authority. Store bearer credentials only in a secret manager; never place them in GitHub, workspace artifacts, logs, or client-side public variables.
+
+This milestone provides service identity, role-scoped task access, claiming, credential rotation/revocation, and audit records. It does not yet connect an LLM provider, execute task code, or run a sandbox. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, sandbox execution, approval-token enforcement, and runtime monitoring remain future milestones.
+
+Run `docker compose exec api python -m app.migrate` to apply migrations, and `cd services/api && pytest` to run the API test suite.
