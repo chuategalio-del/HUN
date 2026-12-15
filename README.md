@@ -110,3 +110,18 @@ Founder-managed workspace registry and text artifact storage are available throu
 - Migration `004_ai_workspace.sql` adds workspace and artifact tables; the migration runner applies it after earlier migrations.
 
 This is a Founder-operated storage and coordination foundation. Dedicated AI service identities, isolated execution environments, file/blob storage, provider connections, worker queue consumers, and autonomous agent writes are not enabled yet. Do not store credentials or secrets as workspace artifacts.
+
+
+## HUN Infrastructure v1 — Queue and Worker
+
+New Core tasks are now written as `queued` and inserted into a PostgreSQL transactional outbox in the same database transaction. This prevents a task from being committed without a durable dispatch record.
+
+- Migration `005_worker_queue.sql` adds the outbox and idempotent worker receipts.
+- The `worker` Docker Compose service dispatches outbox records to Redis Streams (`hun:tasks:v1`) and consumes them through a consumer group.
+- The worker recovers idle pending messages and uses a unique outbox event key to prevent duplicate receipts.
+- `GET /v1/core/tasks/{id}/queue` reports dispatch and worker-receipt state; it remains Founder-session protected.
+- Worker receipts explicitly state that an AI runtime is still required. The worker does not interpret task instructions, execute arbitrary code, or claim tasks succeeded.
+
+Start the stack locally with `docker compose up --build -d`, then apply migrations with `docker compose exec api python -m app.migrate`. The worker runs as a separate process and restarts automatically under Compose.
+
+Remaining infrastructure work: isolated execution sandbox, provider adapters, agent service identities, artifact/blob storage, worker heartbeat/metrics, retry and dead-letter policy, and production deployment. Railway provisioning remains blocked by the current workspace plan resource limit; no paid upgrade or unrelated project mutation has been made.
