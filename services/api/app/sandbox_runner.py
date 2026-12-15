@@ -5,6 +5,7 @@ network, no secrets, a read-only root filesystem and strict container limits.
 Each submitted program runs as a unique unprivileged UID in a private tempdir.
 """
 import json
+import logging
 import os
 import secrets
 import signal
@@ -22,6 +23,7 @@ MAX_CODE_CHARS = 50_000
 MAX_OUTPUT_CHARS = 8_000
 RUN_TIMEOUT_SECONDS = 5
 RUN_SLOTS = threading.BoundedSemaphore(4)
+LOG = logging.getLogger("hun.sandbox")
 
 
 def validate_job(payload: dict) -> tuple[str, str]:
@@ -153,6 +155,7 @@ class Handler(socketserver.StreamRequestHandler):
         except (ValueError, json.JSONDecodeError) as exc:
             self._respond({"error": str(exc)})
         except Exception:
+            LOG.exception("Sandbox execution failed")
             self._respond({"error": "Sandbox execution failed"})
 
     def _respond(self, value):
@@ -166,6 +169,7 @@ class Server(socketserver.ThreadingUnixStreamServer):
 
 
 def main():
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
     socket_path = Path(SOCKET_PATH)
     socket_path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(socket_path.parent, 0o710)
