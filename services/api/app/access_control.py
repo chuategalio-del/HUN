@@ -60,14 +60,14 @@ def evaluate(role: str, action: str, *, founder_approval: bool = False) -> Decis
     known = {cap for caps in ROLE_CAPABILITIES.values() for cap in caps if cap != "*"}
     if not action or (action not in RISK_BY_ACTION and action not in known):
         return Decision(False, False, "Unknown action; deny by default.")
-    permitted = "*" in ROLE_CAPABILITIES[principal] or action in ROLE_CAPABILITIES[principal]
-    if not permitted:
-        return Decision(False, False, "Role does not possess this capability.")
     risk = RISK_BY_ACTION.get(action, Risk.LOW)
     if principal == PrincipalRole.FOUNDER:
         return Decision(True, False, "Founder authority verified by caller.")
     if risk in (Risk.HIGH, Risk.CRITICAL):
         return Decision(False, True, "High-impact action requires explicit Founder approval.")
+    permitted = action in ROLE_CAPABILITIES[principal]
+    if not permitted:
+        return Decision(False, False, "Role does not possess this capability.")
     if risk == Risk.GUARDED and not founder_approval:
         return Decision(False, True, "Guarded action requires Founder approval in this milestone.")
     return Decision(True, False, "Capability allowed by current policy.")
