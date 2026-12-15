@@ -86,8 +86,8 @@ The first Core milestone adds deterministic goal routing and a Founder-protected
 - Every Core API route verifies the Founder session against PostgreSQL.
 - SQL migration `003_core_engine.sql` creates task and task-event tables.
 - Task planning is currently keyword-based and deterministic; it is not an LLM agent or autonomous worker.
-- The Core API creates plans and records lifecycle state; it does not execute code, deploy infrastructure, call external AI providers, or dispatch jobs to workers.
-- AI worker credentials, queue consumers, approval execution, and persistent audit integration remain future milestones.
+- The Core API creates plans, records lifecycle state, and durably dispatches task-created events to the Redis worker transport; it does not execute code, deploy infrastructure, or call external AI providers.
+- AI service credentials, agent execution, approval enforcement, and persistent policy audit integration remain future milestones.
 
 Run all database migrations with:
 
