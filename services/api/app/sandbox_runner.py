@@ -86,8 +86,11 @@ def run_python(code: str) -> dict:
             os.chown(workdir, uid, gid)
             with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
                 process = subprocess.Popen(
-                    [sys.executable, "-I", "-S", str(script)],
-                    cwd=workdir,
+                    [
+                        sys.executable, "-I", "-S", "-c",
+                        "import os,runpy,sys; os.chdir(sys.argv[1]); p=sys.argv[2]; sys.argv=[p]; runpy.run_path(p,run_name='__main__')",
+                        workdir, str(script),
+                    ],
                     env={"PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8"},
                     stdin=subprocess.DEVNULL,
                     stdout=stdout_file,
