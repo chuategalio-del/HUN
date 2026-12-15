@@ -73,7 +73,7 @@ The local database password in Docker Compose is for disposable development only
 
 ## Status
 
-Foundation scaffold with initial Founder identity API. Web session integration, complete authorization policy, audit logging, backups, production deployment hardening, AI provider adapters, and autonomous workers remain subsequent milestones.
+Current repository status: Founder identity, role-scoped AI service identities, Core task APIs, Redis queue transport, AI workspaces, and an isolated Python sandbox are implemented and covered by CI. HUN is not yet an autonomous production platform. LLM provider integration, an autonomous task loop, persistent approval tokens, stronger production sandboxing, binary artifact storage, backups, monitoring, and deployment hardening remain future milestones.
 
 
 ## HUN Core Engine v1
@@ -124,7 +124,7 @@ New Core tasks are now written as `queued` and inserted into a PostgreSQL transa
 
 Start the stack locally with `docker compose up --build -d`, then apply migrations with `docker compose exec api python -m app.migrate`. The worker runs as a separate process and restarts automatically under Compose.
 
-Remaining infrastructure work: isolated execution sandbox, provider adapters, agent service identities, artifact/blob storage, worker heartbeat/metrics, retry and dead-letter policy, and production deployment. Railway provisioning remains blocked by the current workspace plan resource limit; no paid upgrade or unrelated project mutation has been made.
+Remaining infrastructure work: provider adapters, an autonomous task loop, hardened production sandboxing, artifact/blob storage, worker heartbeat/metrics, retry and dead-letter policy, and production deployment. Railway provisioning remains blocked by the current workspace plan resource limit; no paid upgrade or unrelated project mutation has been made.
 
 
 ## HUN Agent Runtime v1 — Scoped identities and task claims
@@ -156,10 +156,10 @@ Run `docker compose exec api python -m app.migrate` to apply migrations, and `cd
 
 The API exposes POST /v1/sandbox/execute for authenticated ai_code and ai_test principals. A request must reference a task currently running for that principal's role and an active task-linked workspace. The result is stored as a workspace artifact and recorded in the agent runtime audit.
 
-The sandbox runs as a separate Docker service connected to the API only through a Unix-domain socket on a shared named volume. It has **no network**, no database/Redis/provider credentials, no Docker socket, a read-only root filesystem, a bounded tmpfs, dropped Linux capabilities, no-new-privileges, and container CPU/memory/PID limits. Each program runs as a distinct unprivileged UID in a private temporary directory. Python is launched in isolated mode with site imports disabled; package installation, shell commands as an API feature, file uploads, and outbound network access are not supported.
+The sandbox runs as a separate Docker service connected to the API only through a Unix-domain socket on a shared named volume. It has **no network**, no database/Redis/provider credentials, no Docker socket, a read-only root filesystem, a bounded tmpfs, dropped Linux capabilities, no-new-privileges, and container CPU/memory/PID limits. Each program runs as a distinct unprivileged UID in a private temporary directory. Python is launched in isolated mode with site imports disabled; there is no separate shell-command API, package installation, file-upload API, or outbound network access. Submitted Python can use the standard library inside the constrained container.
 
 Current limits: Python source up to 50,000 characters; five-second wall-clock timeout; three-second CPU limit; 256 MiB per-process address-space limit; 1 MiB per-file output limit; 8,000 characters each for captured stdout/stderr; four concurrent jobs; sandbox container memory 384 MiB, CPU 0.75, and 64 processes. Results are stored in the linked workspace.
 
-**Security boundary:** this is a constrained Docker-container sandbox baseline, not a formal hostile multi-tenant boundary. Do not expose it to arbitrary public/customer code. Before HUN Open accepts untrusted code, harden with a dedicated runtime such as gVisor/Kata/Firecracker, per-job containers or microVMs, stronger syscall policy, independent quotas, and external security review. The sandbox is not deployed or runtime-tested yet; the CI suite validates API contracts and policy, not container escape resistance.
+**Security boundary:** this is a constrained Docker-container sandbox baseline, not a formal hostile multi-tenant boundary. Do not expose it to arbitrary public/customer code. Before HUN Open accepts untrusted code, harden with a dedicated runtime such as gVisor/Kata/Firecracker, per-job containers or microVMs, stronger syscall policy, independent quotas, and external security review. CI builds and starts the sandbox container and verifies a non-root execution UID, no outbound network, read-only root filesystem, hidden sandbox control socket, enforced wall-clock timeout, API contracts, and role policy. This does not prove resistance to kernel/container escapes.
 
 Start locally with docker compose up --build -d. The API waits for the sandbox socket health check. A Founder must first create an active workspace linked to the task; then the assigned Code/Test agent can submit Python source to the sandbox endpoint. Apply database migrations with docker compose exec api python -m app.migrate before using the API.
