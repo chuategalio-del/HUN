@@ -150,3 +150,16 @@ All nine AI roles receive only the `work.read` baseline needed to discover their
 This milestone provides service identity, role-scoped task access, valid task claiming, bounded result submission to a task-linked workspace, credential rotation/revocation, and audit records. All nine roles can read assigned work and submit bounded results; specialist capabilities remain separately restricted. It does not yet connect an LLM provider, execute task code, or run a sandbox. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, sandbox execution, approval-token enforcement, and runtime monitoring remain future milestones.
 
 Run `docker compose exec api python -m app.migrate` to apply migrations, and `cd services/api && pytest` to run the API test suite.
+
+
+## HUN Execution Engine v1 — Isolated Python Sandbox
+
+The API exposes POST /v1/sandbox/execute for authenticated ai_code and ai_test principals. A request must reference a task currently running for that principal's role and an active task-linked workspace. The result is stored as a workspace artifact and recorded in the agent runtime audit.
+
+The sandbox runs as a separate Docker service connected to the API only through a Unix-domain socket on a shared named volume. It has **no network**, no database/Redis/provider credentials, no Docker socket, a read-only root filesystem, a bounded tmpfs, dropped Linux capabilities, no-new-privileges, and container CPU/memory/PID limits. Each program runs as a distinct unprivileged UID in a private temporary directory. Python is launched in isolated mode with site imports disabled; package installation, shell commands as an API feature, file uploads, and outbound network access are not supported.
+
+Current limits: Python source up to 50,000 characters; five-second wall-clock timeout; three-second CPU limit; 256 MiB per-process address-space limit; 1 MiB per-file output limit; 8,000 characters each for captured stdout/stderr; four concurrent jobs; sandbox container memory 384 MiB, CPU 0.75, and 64 processes. Results are stored in the linked workspace.
+
+**Security boundary:** this is a constrained Docker-container sandbox baseline, not a formal hostile multi-tenant boundary. Do not expose it to arbitrary public/customer code. Before HUN Open accepts untrusted code, harden with a dedicated runtime such as gVisor/Kata/Firecracker, per-job containers or microVMs, stronger syscall policy, independent quotas, and external security review. The sandbox is not deployed or runtime-tested yet; the CI suite validates API contracts and policy, not container escape resistance.
+
+Start locally with docker compose up --build -d. The API waits for the sandbox socket health check. A Founder must first create an active workspace linked to the task; then the assigned Code/Test agent can submit Python source to the sandbox endpoint. Apply database migrations with docker compose exec api python -m app.migrate before using the API.
