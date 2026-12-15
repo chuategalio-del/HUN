@@ -55,48 +55,77 @@ def _truncate(value: str) -> str:
     return value[:MAX_OUTPUT_CHARS] + "\n[output truncated]"
 
 
+def _kill_uid_processes(uid: int):
+    proc_root = Path("/proc")
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            status = (entry / "status").read_text(encoding="utf-8")
+            uid_line = next(line for line in status.splitlines() if line.startswith("Uid:"))
+            process_uid = int(uid_line.split()[1])
+            if process_uid == uid:
+                os.kill(int(entry.name), signal.SIGKILL)
+        except (FileNotFoundError, ProcessLookupError, PermissionError, StopIteration, ValueError):
+            continue
+
+
 def run_python(code: str) -> dict:
     started = time.monotonic()
     uid = secrets.randbelow(30_000) + 20_000
     gid = uid
     with tempfile.TemporaryDirectory(prefix="hun-job-") as workdir:
-        os.chown(workdir, uid, gid)
-        os.chmod(workdir, 0o700)
-        script = Path(workdir) / "main.py"
-        script.write_text(code, encoding="utf-8")
-        os.chown(script, uid, gid)
-        os.chmod(script, 0o400)
-        with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
-            process = subprocess.Popen(
-                [sys.executable, "-I", "-S", str(script)],
-                cwd=workdir,
-                env={"PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8"},
-                stdin=subprocess.DEVNULL,
-                stdout=stdout_file,
-                stderr=stderr_file,
-                close_fds=True,
-                user=uid,
-                group=gid,
-                extra_groups=(),
-                start_new_session=True,
-                preexec_fn=_limits,
-            )
-            timed_out = False
-            try:
-                process.wait(timeout=RUN_TIMEOUT_SECONDS)
-            except subprocess.TimeoutExpired:
-                timed_out = True
+        try:
+            os.chown(workdir, uid, gid)
+            os.chmod(workdir, 0o700)
+            script = Path(workdir) / "main.py"
+            script.write_text(code, encoding="utf-8")
+            os.chown(script, uid, gid)
+            os.chmod(script, 0o400)
+            with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+                process = subprocess.Popen(
+                    [sys.executable, "-I", "-S", str(script)],
+                    cwd=workdir,
+                    env={"PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8"},
+                    stdin=subprocess.DEVNULL,
+                    stdout=stdout_file,
+                    stderr=stderr_file,
+                    close_fds=True,
+                    user=uid,
+                    group=gid,
+                    extra_groups=(),
+                    start_new_session=True,
+                    preexec_fn=_limits,
+                )
+                timed_out = False
+                try:
+                    process.wait(timeout=RUN_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait(timeout=2)
+                # Kill detached descendants as well; each job has a unique UID.
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                process.wait(timeout=2)
-            stdout_file.seek(0)
-            stderr_file.seek(0)
-            stdout = stdout_file.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", errors="replace")
-            stderr = stderr_file.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", errors="replace")
+                for _ in range(3):
+                    _kill_uid_processes(uid)
+                    time.sleep(0.02)
+                stdout_file.seek(0)
+                stderr_file.seek(0)
+                stdout = stdout_file.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", errors="replace")
+                stderr = stderr_file.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", errors="replace")
+                exit_code = process.returncode
+        finally:
+            # Return ownership so TemporaryDirectory can safely remove the private job tree.
+            os.chown(workdir, 0, 0)
+            os.chmod(workdir, 0o700)
     return {
-        "exit_code": process.returncode,
+        "exit_code": exit_code,
         "stdout": _truncate(stdout),
         "stderr": _truncate(stderr),
         "timed_out": timed_out,
