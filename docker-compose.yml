@@ -25,7 +25,18 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      worker:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
     build:
       context: .
       dockerfile: infra/docker/api.Dockerfile
@@ -41,17 +52,6 @@ services:
       redis:
         condition: service_healthy
     init: true
-    restart: unless-stopped
-
-  postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
     restart: unless-stopped
 
   postgres:
