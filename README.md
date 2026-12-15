@@ -109,7 +109,7 @@ Founder-managed workspace registry and text artifact storage are available throu
 - All endpoints verify the Founder session server-side.
 - Migration `004_ai_workspace.sql` adds workspace and artifact tables; the migration runner applies it after earlier migrations.
 
-This is a Founder-operated storage and coordination foundation. Dedicated AI service identities, isolated execution environments, file/blob storage, provider connections, worker queue consumers, and autonomous agent writes are not enabled yet. Do not store credentials or secrets as workspace artifacts.
+This milestone established Founder-managed, database-backed text workspaces. Later milestones add scoped AI service identities, bounded agent artifact writes, and an isolated code sandbox. Binary file/blob storage and AI provider connections remain future work. Do not store credentials or secrets as workspace artifacts.
 
 
 ## HUN Infrastructure v1 — Queue and Worker
@@ -147,7 +147,7 @@ Agent endpoints use `Authorization: Bearer <token>`:
 
 All nine AI roles receive only the `work.read` baseline needed to discover their assigned work. Other capabilities remain role-specific and the policy evaluator denies unknown actions. The agent API does not grant Founder authority. Store bearer credentials only in a secret manager; never place them in GitHub, workspace artifacts, logs, or client-side public variables.
 
-This milestone provides service identity, role-scoped task access, valid task claiming, bounded result submission to a task-linked workspace, credential rotation/revocation, and audit records. All nine roles can read assigned work and submit bounded results; specialist capabilities remain separately restricted. It does not yet connect an LLM provider, execute task code, or run a sandbox. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, sandbox execution, approval-token enforcement, and runtime monitoring remain future milestones.
+This milestone provides service identity, role-scoped task access, valid task claiming, bounded result submission to a task-linked workspace, credential rotation/revocation, and audit records. All nine roles can read assigned work and submit bounded results; specialist capabilities remain separately restricted. It does not yet connect an LLM provider or autonomously select and execute task plans. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, approval-token enforcement, and runtime monitoring remain future milestones. Isolated Python execution is described in the later Execution Engine section.
 
 Run `docker compose exec api python -m app.migrate` to apply migrations, and `cd services/api && pytest` to run the API test suite.
 
