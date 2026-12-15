@@ -143,9 +143,10 @@ Agent endpoints use `Authorization: Bearer <token>`:
 - `GET /v1/agents/tasks/available` — list queued tasks assigned to that principal's role.
 - `POST /v1/agents/tasks/{task_id}/claim` — atomically claim a role-matched queued task; records task and security audit events.
 - `GET /v1/agents/tasks/{task_id}` — read only tasks assigned to the authenticated role.
+- `POST /v1/agents/tasks/{task_id}/artifacts` — submit a bounded text result, plan, note, or reference to the active task-linked workspace. Submission moves the task to `review` for Founder review; source-code artifacts and privileged actions are not enabled.
 
 All nine AI roles receive only the `work.read` baseline needed to discover their assigned work. Other capabilities remain role-specific and the policy evaluator denies unknown actions. The agent API does not grant Founder authority. Store bearer credentials only in a secret manager; never place them in GitHub, workspace artifacts, logs, or client-side public variables.
 
-This milestone provides service identity, role-scoped task access, claiming, credential rotation/revocation, and audit records. It does not yet connect an LLM provider, execute task code, or run a sandbox. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, sandbox execution, approval-token enforcement, and runtime monitoring remain future milestones.
+This milestone provides service identity, role-scoped task access, valid task claiming, bounded result submission to a task-linked workspace, credential rotation/revocation, and audit records. All nine roles can read assigned work and submit bounded results; specialist capabilities remain separately restricted. It does not yet connect an LLM provider, execute task code, or run a sandbox. A claimed task is marked `running` but is not evidence that work has been performed. Provider adapters, sandbox execution, approval-token enforcement, and runtime monitoring remain future milestones.
 
 Run `docker compose exec api python -m app.migrate` to apply migrations, and `cd services/api && pytest` to run the API test suite.
