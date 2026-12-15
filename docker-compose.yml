@@ -20,7 +20,8 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://hun:hun_local_dev_only@postgres:5432/hun}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      FOUNDER_BOOTSTRAP_TOKEN: ${FOUNDER_BOOTSTRAP_TOKEN:-}
+      HUN_ALLOWED_ORIGINS: ${HUN_ALLOWED_ORIGINS:-http://localhost:3000}
+      HUN_COOKIE_SECURE: ${HUN_COOKIE_SECURE:-false}
     ports:
       - "8000:8000"
     depends_on:
