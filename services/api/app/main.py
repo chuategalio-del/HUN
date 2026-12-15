@@ -17,7 +17,7 @@ allowed_origins = [
 app = FastAPI(
     title="HUN Core API",
     description="Foundation API for the Hypothetical Universe Network.",
-    version="0.4.0",
+    version="0.5.0",
 )
 
 app.add_middleware(
@@ -46,7 +46,7 @@ async def platform_info():
     return {
         "name": "HUN",
         "full_name": "Hypothetical Universe Network",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "spaces": [
             {"id": "open", "name": "HUN Open", "audience": "customers"},
             {
@@ -56,7 +56,7 @@ async def platform_info():
                 "protection": "founder-session-required",
             },
         ],
-        "modules": ["identity", "access-control-policy", "core-task-orchestration", "ai-workspace"],
+        "modules": ["identity", "access-control-policy", "core-task-orchestration", "ai-workspace", "redis-worker-queue"],
         "status": "foundation",
     }
 }
