@@ -80,10 +80,10 @@ def run_python(code: str) -> dict:
         try:
             script = Path(workdir) / "main.py"
             script.write_text(code, encoding="utf-8")
-            os.chown(script, uid, gid)
             os.chmod(script, 0o400)
-            os.chown(workdir, uid, gid)
+            os.chown(script, uid, gid)
             os.chmod(workdir, 0o700)
+            os.chown(workdir, uid, gid)
             with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
                 process = subprocess.Popen(
                     [sys.executable, "-I", "-S", str(script)],
@@ -138,8 +138,10 @@ def run_python(code: str) -> dict:
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         raw = self.rfile.readline(MAX_REQUEST_BYTES + 1)
-        if not raw or len(raw) > MAX_REQUEST_BYTES:
-            self._respond({"error": "Request too large or empty"})
+        if not raw:
+            return
+        if len(raw) > MAX_REQUEST_BYTES:
+            self._respond({"error": "Request too large"})
             return
         try:
             payload = json.loads(raw)
