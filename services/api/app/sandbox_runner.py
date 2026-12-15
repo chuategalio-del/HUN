@@ -17,9 +17,9 @@ import time
 from pathlib import Path
 
 SOCKET_PATH = os.environ.get("HUN_SANDBOX_SOCKET", "/run/hun-sandbox/runner.sock")
-MAX_REQUEST_BYTES = 60_000
+MAX_REQUEST_BYTES = 220_000
 MAX_CODE_CHARS = 50_000
-MAX_OUTPUT_CHARS = 16_000
+MAX_OUTPUT_CHARS = 8_000
 RUN_TIMEOUT_SECONDS = 5
 RUN_SLOTS = threading.BoundedSemaphore(4)
 
@@ -76,12 +76,12 @@ def run_python(code: str) -> dict:
     gid = uid
     with tempfile.TemporaryDirectory(prefix="hun-job-") as workdir:
         try:
-            os.chown(workdir, uid, gid)
-            os.chmod(workdir, 0o700)
             script = Path(workdir) / "main.py"
             script.write_text(code, encoding="utf-8")
             os.chown(script, uid, gid)
             os.chmod(script, 0o400)
+            os.chown(workdir, uid, gid)
+            os.chmod(workdir, 0o700)
             with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
                 process = subprocess.Popen(
                     [sys.executable, "-I", "-S", str(script)],
