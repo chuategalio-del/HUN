@@ -24,6 +24,8 @@ MAX_OUTPUT_CHARS = 8_000
 RUN_TIMEOUT_SECONDS = 5
 RUN_SLOTS = threading.BoundedSemaphore(4)
 LOG = logging.getLogger("hun.sandbox")
+ACTIVE_UIDS: set[int] = set()
+UID_LOCK = threading.Lock()
 
 
 def validate_job(payload: dict) -> tuple[str, str]:
@@ -72,11 +74,22 @@ def _kill_uid_processes(uid: int):
             continue
 
 
+def _allocate_uid() -> int:
+    with UID_LOCK:
+        for _ in range(30_000):
+            candidate = secrets.randbelow(30_000) + 20_000
+            if candidate not in ACTIVE_UIDS:
+                ACTIVE_UIDS.add(candidate)
+                return candidate
+    raise RuntimeError("No sandbox execution identity is available")
+
+
 def run_python(code: str) -> dict:
     started = time.monotonic()
-    uid = secrets.randbelow(30_000) + 20_000
+    uid = _allocate_uid()
     gid = uid
-    with tempfile.TemporaryDirectory(prefix="hun-job-") as workdir:
+    try:
+        with tempfile.TemporaryDirectory(prefix="hun-job-") as workdir:
         try:
             script = Path(workdir) / "main.py"
             script.write_text(code, encoding="utf-8")
@@ -129,13 +142,16 @@ def run_python(code: str) -> dict:
             # Return ownership so TemporaryDirectory can safely remove the private job tree.
             os.chown(workdir, 0, 0)
             os.chmod(workdir, 0o700)
-    return {
-        "exit_code": exit_code,
-        "stdout": _truncate(stdout),
-        "stderr": _truncate(stderr),
-        "timed_out": timed_out,
-        "duration_ms": int((time.monotonic() - started) * 1000),
-    }
+        return {
+            "exit_code": exit_code,
+            "stdout": _truncate(stdout),
+            "stderr": _truncate(stderr),
+            "timed_out": timed_out,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+        }
+    finally:
+        with UID_LOCK:
+            ACTIVE_UIDS.discard(uid)
 
 
 class Handler(socketserver.StreamRequestHandler):
