@@ -27,3 +27,10 @@ def test_founder_has_authority_after_identity_verification_by_caller():
     decision = evaluate("founder", "billing.change")
     assert decision.allowed
     assert not decision.requires_founder_approval
+
+
+def test_only_code_and_test_roles_can_execute_isolated_sandbox():
+    assert evaluate("ai_code", "sandbox.execute").allowed
+    assert evaluate("ai_test", "sandbox.execute").allowed
+    assert not evaluate("ai_research", "sandbox.execute").allowed
+    assert not evaluate("unknown", "sandbox.execute").allowed
