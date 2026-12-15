@@ -64,13 +64,22 @@ def dispatch_outbox(client, limit: int = 25) -> int:
             published += 1
     return published
 
-def _record_receipt(client, message_id: str, fields: dict) -> None:
+def _parse_fields(fields: dict) -> tuple[int, UUID]:
     outbox_id = int(fields["outbox_id"])
     task_id = UUID(fields["task_id"])
+    if outbox_id < 1:
+        raise ValueError("Invalid outbox event id")
+    return outbox_id, task_id
+
+def _record_receipt(client, message_id: str, fields: dict) -> None:
+    outbox_id, task_id = _parse_fields(fields)
     with psycopg.connect(_dsn(), row_factory=dict_row, connect_timeout=5) as conn:
-        exists = conn.execute("SELECT 1 FROM hun_tasks WHERE id=%s", (task_id,)).fetchone()
+        exists = conn.execute(
+            "SELECT 1 FROM hun_task_outbox WHERE id=%s AND task_id=%s",
+            (outbox_id, task_id),
+        ).fetchone()
         if exists is None:
-            raise ValueError("Queue message references an unknown task")
+            raise ValueError("Queue message references an unknown outbox event")
         conn.execute(
             """INSERT INTO hun_worker_receipts(message_id, outbox_id, task_id, worker_id, status, detail)
                VALUES (%s,%s,%s,%s,'accepted','Queue event received; execution awaits an agent runtime.')
