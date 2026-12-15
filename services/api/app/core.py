@@ -52,11 +52,17 @@ def create_task(payload: TaskInput, request: Request):
         row = conn.execute(
             """INSERT INTO hun_tasks
                (goal, priority, status, assigned_role, required_capability, plan_rationale, created_by)
-               VALUES (%s,%s,'planned',%s,%s,%s,%s)
+               VALUES (%s,%s,'queued',%s,%s,%s,%s)
                RETURNING id, goal, priority, status, assigned_role, required_capability,
                          plan_rationale, created_at, updated_at""",
             (payload.goal, payload.priority, plan.specialist.value, plan.capability, plan.rationale, founder),
         ).fetchone()
+        conn.execute(
+            """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
+               VALUES (%s,%s,NULL,'queued','Task created and placed in transactional outbox.')""",
+            (row["id"], founder),
+        )
+        conn.execute("INSERT INTO hun_task_outbox(task_id) VALUES (%s)", (row["id"],))
     return row
 
 @router.get("/tasks")
@@ -96,3 +102,22 @@ def update_task(task_id: UUID, payload: TransitionInput, request: Request):
             (task_id, founder, row["status"], next_status.value, payload.note),
         )
     return updated
+
+@router.get("/tasks/{task_id}/queue")
+def task_queue_status(task_id: UUID, request: Request):
+    _require_founder(request)
+    with _connect() as conn:
+        task = conn.execute("SELECT id FROM hun_tasks WHERE id=%s", (task_id,)).fetchone()
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+        outbox = conn.execute(
+            """SELECT id, published_at, attempts, last_error, created_at
+               FROM hun_task_outbox WHERE task_id=%s ORDER BY id DESC LIMIT 1""",
+            (task_id,),
+        ).fetchone()
+        receipts = conn.execute(
+            """SELECT message_id, worker_id, status, detail, received_at
+               FROM hun_worker_receipts WHERE task_id=%s ORDER BY received_at DESC""",
+            (task_id,),
+        ).fetchall()
+    return {"task_id": task_id, "outbox": outbox, "receipts": receipts}
