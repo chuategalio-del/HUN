@@ -1,21 +1,31 @@
+import os
 from datetime import datetime, timezone
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.auth import router as identity_router
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.environ.get("HUN_ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
 
 app = FastAPI(
     title="HUN Core API",
     description="Foundation API for the Hypothetical Universe Network.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
-# Restrict production origins through deployment configuration before launch.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Content-Type"],
 )
+app.include_router(identity_router)
 
 
 @app.get("/health", tags=["system"])
@@ -32,10 +42,15 @@ async def platform_info():
     return {
         "name": "HUN",
         "full_name": "Hypothetical Universe Network",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "spaces": [
             {"id": "open", "name": "HUN Open", "audience": "customers"},
-            {"id": "closed", "name": "HUN Closed", "audience": "founder"},
+            {
+                "id": "closed",
+                "name": "HUN Closed",
+                "audience": "founder",
+                "protection": "identity-api-ready; web route integration pending",
+            },
         ],
         "status": "foundation",
     }
