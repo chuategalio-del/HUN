@@ -74,3 +74,25 @@ The local database password in Docker Compose is for disposable development only
 ## Status
 
 Foundation scaffold with initial Founder identity API. Web session integration, complete authorization policy, audit logging, backups, production deployment hardening, AI provider adapters, and autonomous workers remain subsequent milestones.
+
+
+## HUN Core Engine v1
+
+The first Core milestone adds deterministic goal routing and a Founder-protected task lifecycle API.
+
+- `POST /v1/core/tasks` — create a task from a goal; Core assigns a suggested specialist and capability.
+- `GET /v1/core/tasks` — list tasks by priority and creation time.
+- `POST /v1/core/tasks/{id}/transition` — advance a task through the validated lifecycle.
+- Every Core API route verifies the Founder session against PostgreSQL.
+- SQL migration `003_core_engine.sql` creates task and task-event tables.
+- Task planning is currently keyword-based and deterministic; it is not an LLM agent or autonomous worker.
+- The Core API creates plans and records lifecycle state; it does not execute code, deploy infrastructure, call external AI providers, or dispatch jobs to workers.
+- AI worker credentials, queue consumers, approval execution, and persistent audit integration remain future milestones.
+
+Run all database migrations with:
+
+`docker compose exec api python -m app.migrate`
+
+Run API tests with:
+
+`cd services/api && pip install -r requirements-dev.txt && pytest`
