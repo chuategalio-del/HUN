@@ -25,29 +25,52 @@ The initial foundation is a secure, modular monorepo. It is intentionally a star
 apps/
   web/                 Next.js customer and Founder interface
 services/
-  api/                 FastAPI backend
-infra/
-  docker/               Container configuration
+  api/                 FastAPI backend and identity service
+    app/
+      migrations/      SQL schema migrations
+      auth.py          Founder login, session, and logout endpoints
+      create_founder.py
+      migrate.py
+infra/docker/
 docker-compose.yml
 .env.example
 ```
 
 ## Local development
 
-1. Copy `.env.example` to `.env` and set a strong `FOUNDER_BOOTSTRAP_TOKEN`.
-2. Run `docker compose up --build`.
-3. Web: http://localhost:3000
-4. API health: http://localhost:8000/health
-5. API docs: http://localhost:8000/docs
+1. Copy `.env.example` to `.env`.
+2. Run `docker compose up --build -d`.
+3. Apply the identity schema: `docker compose exec api python -m app.migrate`.
+4. Create the Founder identity interactively:
+   `docker compose exec api python -m app.create_founder --email founder@example.com`.
+   The password is entered through a hidden prompt and is never stored in the repository.
+5. API health: http://localhost:8000/health
+6. API docs: http://localhost:8000/docs
 
-## Security baseline
+For local HTTP development, `HUN_COOKIE_SECURE=false` is set in the example configuration. HTTPS deployments must set it to `true` and configure the exact production web origin in `HUN_ALLOWED_ORIGINS`.
 
-- Open and Closed surfaces are separate routes and must be protected by server-side authorization before production.
-- Never expose secrets through `NEXT_PUBLIC_*` variables.
-- Do not enable arbitrary shell execution or unrestricted autonomous deployment in the first release.
-- Production secrets must be configured in the hosting provider, not committed to Git.
-- Add audit logging, backups, rate limits, and explicit approval gates before connecting customer data or paid infrastructure.
+## Identity API
+
+- `POST /v1/auth/login` — verifies the Founder password and issues an opaque, 12-hour session cookie.
+- `GET /v1/auth/me` — validates the session against PostgreSQL.
+- `POST /v1/auth/logout` — revokes the server-side session and clears the cookie.
+
+Security properties in this milestone:
+
+- Argon2id password hashing through Argon2's password hasher.
+- Cryptographically random session tokens; only SHA-256 token digests are stored.
+- HttpOnly, SameSite=Strict cookies; Secure is mandatory in HTTPS deployments.
+- Exact Origin allowlist for login/logout and credentialed CORS.
+- Redis-backed login throttling; authentication fails closed if the limiter is unavailable.
+- Founder-only identity role in the initial schema.
+- No default Founder password, bootstrap token, or committed credential.
+
+## Important security boundary
+
+The Identity API is implemented, but the Next.js HUN Closed page is still a placeholder and is **not yet protected by server-side web authentication**. Do not expose private Founder data or operational controls there until the web server verifies the session and enforces authorization on every protected route and API operation.
+
+The local database password in Docker Compose is for disposable development only. Replace it with a strong secret before any shared or hosted environment. Never commit real secrets or expose them through `NEXT_PUBLIC_*` variables.
 
 ## Status
 
-Foundation scaffold: initial implementation. Authentication, persistent domain models, AI provider adapters, background workers, and production deployment hardening are subsequent milestones.
+Foundation scaffold with initial Founder identity API. Web session integration, complete authorization policy, audit logging, backups, production deployment hardening, AI provider adapters, and autonomous workers remain subsequent milestones.
