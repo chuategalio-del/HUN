@@ -96,3 +96,17 @@ Run all database migrations with:
 Run API tests with:
 
 `cd services/api && pip install -r requirements-dev.txt && pytest`
+
+
+## HUN AI Workspace v1
+
+Founder-managed workspace registry and text artifact storage are available through the API:
+
+- `POST /v1/workspaces` — create a workspace for one of the nine defined AI roles; an optional Core task can be linked.
+- `GET /v1/workspaces` — list workspaces with artifact counts.
+- `GET /v1/workspaces/{id}` — read workspace metadata and its artifacts.
+- `POST /v1/workspaces/{id}/artifacts` — store a bounded text note, plan, code excerpt, result, or reference.
+- All endpoints verify the Founder session server-side.
+- Migration `004_ai_workspace.sql` adds workspace and artifact tables; the migration runner applies it after earlier migrations.
+
+This is a Founder-operated storage and coordination foundation. Dedicated AI service identities, isolated execution environments, file/blob storage, provider connections, worker queue consumers, and autonomous agent writes are not enabled yet. Do not store credentials or secrets as workspace artifacts.
