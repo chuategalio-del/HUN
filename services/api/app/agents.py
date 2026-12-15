@@ -9,7 +9,7 @@ import secrets
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 
