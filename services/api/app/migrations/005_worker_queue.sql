@@ -12,6 +12,7 @@ CREATE INDEX IF NOT EXISTS idx_hun_task_outbox_pending
 
 CREATE TABLE IF NOT EXISTS hun_worker_receipts (
     message_id TEXT PRIMARY KEY,
+    outbox_id BIGINT NOT NULL UNIQUE REFERENCES hun_task_outbox(id) ON DELETE RESTRICT,
     task_id UUID NOT NULL REFERENCES hun_tasks(id) ON DELETE RESTRICT,
     worker_id TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('accepted','rejected')),
