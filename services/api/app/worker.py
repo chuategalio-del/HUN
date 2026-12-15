@@ -72,11 +72,19 @@ def _record_receipt(client, message_id: str, fields: dict) -> None:
         if exists is None:
             raise ValueError("Queue message references an unknown task")
         conn.execute(
-            """INSERT INTO hun_worker_receipts(message_id, task_id, worker_id, status, detail)
-               VALUES (%s,%s,%s,'accepted','Queue event received; execution awaits an agent runtime.')
-               ON CONFLICT (message_id) DO NOTHING""",
-            (message_id, task_id, WORKER_ID),
+            """INSERT INTO hun_worker_receipts(message_id, outbox_id, task_id, worker_id, status, detail)
+               VALUES (%s,%s,%s,%s,'accepted','Queue event received; execution awaits an agent runtime.')
+               ON CONFLICT (outbox_id) DO NOTHING""",
+            (message_id, outbox_id, task_id, WORKER_ID),
         )
+
+def _handle_messages(client, messages):
+    for message_id, fields in messages:
+        try:
+            _record_receipt(client, message_id, fields)
+            client.xack(STREAM, GROUP, message_id)
+        except Exception:
+            LOG.exception('Could not process queue message %s', message_id)
 
 def run():
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
@@ -86,14 +94,11 @@ def run():
     while True:
         try:
             dispatch_outbox(client)
+            claimed = client.xautoclaim(STREAM, GROUP, WORKER_ID, min_idle_time=60000, start_id="0-0", count=10)
+            _handle_messages(client, claimed[1])
             batches = client.xreadgroup(GROUP, WORKER_ID, {STREAM: ">"}, count=10, block=5000)
             for _, messages in batches:
-                for message_id, fields in messages:
-                    try:
-                        _record_receipt(client, message_id, fields)
-                        client.xack(STREAM, GROUP, message_id)
-                    except Exception:
-                        LOG.exception("Could not process queue message %s", message_id)
+                _handle_messages(client, messages)
         except KeyboardInterrupt:
             LOG.info("HUN queue worker stopping")
             return
