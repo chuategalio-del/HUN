@@ -142,6 +142,15 @@ def claim_task(task_id: UUID, authorization: str | None = Header(default=None)):
             )
             denied = True
         else:
+            conn.execute(
+                "UPDATE hun_tasks SET status='planned', updated_at=now() WHERE id=%s",
+                (task_id,),
+            )
+            conn.execute(
+                """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
+                   VALUES (%s,%s,'queued','planned','Role-matched agent claimed the queued task.')""",
+                (task_id, agent["principal_key"]),
+            )
             updated = conn.execute(
                 """UPDATE hun_tasks SET status='running', updated_at=now()
                    WHERE id=%s RETURNING id, goal, status, assigned_role, required_capability""",
@@ -149,7 +158,7 @@ def claim_task(task_id: UUID, authorization: str | None = Header(default=None)):
             ).fetchone()
             conn.execute(
                 """INSERT INTO hun_task_events(task_id, actor, from_status, to_status, note)
-                   VALUES (%s,%s,'queued','running','Claimed by authenticated AI principal.')""",
+                   VALUES (%s,%s,'planned','running','Agent began work after claiming the task.')""",
                 (task_id, agent["principal_key"]),
             )
             conn.execute(
