@@ -38,8 +38,9 @@ def _ensure_group(client):
             raise
 
 def dispatch_outbox(client, limit: int = 25) -> int:
-    """Publish committed outbox rows; duplicate delivery is handled by receipt PK."""
+    """Publish committed outbox rows; duplicate delivery is handled by receipt uniqueness."""
     published = 0
+    failure = None
     with psycopg.connect(_dsn(), row_factory=dict_row, connect_timeout=5) as conn:
         rows = conn.execute(
             """SELECT id, task_id FROM hun_task_outbox
@@ -55,13 +56,16 @@ def dispatch_outbox(client, limit: int = 25) -> int:
                     "UPDATE hun_task_outbox SET attempts=attempts+1, last_error=%s WHERE id=%s",
                     (type(exc).__name__, row["id"]),
                 )
-                raise
+                failure = exc
+                break
             conn.execute(
                 """UPDATE hun_task_outbox
                    SET published_at=now(), attempts=attempts+1, last_error=NULL WHERE id=%s""",
                 (row["id"],),
             )
             published += 1
+    if failure is not None:
+        raise failure
     return published
 
 def _parse_fields(fields: dict) -> tuple[int, UUID]:
