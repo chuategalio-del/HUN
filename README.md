@@ -67,7 +67,7 @@ Security properties in this milestone:
 
 ## Important security boundary
 
-The Identity API is implemented, but the Next.js HUN Closed page is still a placeholder and is **not yet protected by server-side web authentication**. Do not expose private Founder data or operational controls there until the web server verifies the session and enforces authorization on every protected route and API operation.
+The initial `/closed` route now verifies the Founder session server-side. The rest of the control plane and all future private API operations still require their own authorization checks. Do not expose private Founder data or operational controls in new routes until those checks are implemented.
 
 The local database password in Docker Compose is for disposable development only. Replace it with a strong secret before any shared or hosted environment. Never commit real secrets or expose them through `NEXT_PUBLIC_*` variables.
 
