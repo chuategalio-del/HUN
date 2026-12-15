@@ -29,12 +29,12 @@ class Decision:
 ROLE_CAPABILITIES: dict[PrincipalRole, frozenset[str]] = {
     PrincipalRole.FOUNDER: frozenset({"*"}),
     PrincipalRole.CORE: frozenset({"work.read", "work.submit", "work.coordinate", "task.dispatch"}),
-    PrincipalRole.CODE: frozenset({"work.submit", "work.read", "code.read", "code.write", "test.run"}),
+    PrincipalRole.CODE: frozenset({"work.submit", "work.read", "code.read", "code.write", "test.run", "sandbox.execute"}),
     PrincipalRole.DESIGN: frozenset({"work.submit", "work.read", "design.read", "design.write"}),
     PrincipalRole.SERVER: frozenset({"work.submit", "work.read", "infra.read", "infra.propose", "infra.deploy"}),
     PrincipalRole.RESEARCH: frozenset({"work.submit", "work.read", "research.read", "research.write"}),
     PrincipalRole.SECURITY: frozenset({"work.submit", "work.read", "security.read", "security.audit", "security.propose"}),
-    PrincipalRole.TEST: frozenset({"work.submit", "work.read", "test.run", "test.read"}),
+    PrincipalRole.TEST: frozenset({"work.submit", "work.read", "test.run", "test.read", "sandbox.execute"}),
     PrincipalRole.BUSINESS: frozenset({"work.submit", "work.read", "business.read", "business.draft"}),
     PrincipalRole.DATA: frozenset({"work.submit", "work.read", "data.read", "data.analyze"}),
 }
