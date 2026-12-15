@@ -31,7 +31,7 @@ ROLE_CAPABILITIES: dict[PrincipalRole, frozenset[str]] = {
     PrincipalRole.CORE: frozenset({"work.read", "work.submit", "work.coordinate", "task.dispatch"}),
     PrincipalRole.CODE: frozenset({"work.submit", "work.read", "code.read", "code.write", "test.run"}),
     PrincipalRole.DESIGN: frozenset({"work.submit", "work.read", "design.read", "design.write"}),
-    PrincipalRole.SERVER: frozenset({"work.submit", "work.read", "infra.read", "infra.propose"}),
+    PrincipalRole.SERVER: frozenset({"work.submit", "work.read", "infra.read", "infra.propose", "infra.deploy"}),
     PrincipalRole.RESEARCH: frozenset({"work.submit", "work.read", "research.read", "research.write"}),
     PrincipalRole.SECURITY: frozenset({"work.submit", "work.read", "security.read", "security.audit", "security.propose"}),
     PrincipalRole.TEST: frozenset({"work.submit", "work.read", "test.run", "test.read"}),
@@ -63,11 +63,11 @@ def evaluate(role: str, action: str, *, founder_approval: bool = False) -> Decis
     risk = RISK_BY_ACTION.get(action, Risk.LOW)
     if principal == PrincipalRole.FOUNDER:
         return Decision(True, False, "Founder authority verified by caller.")
-    if risk in (Risk.HIGH, Risk.CRITICAL):
-        return Decision(False, True, "High-impact action requires explicit Founder approval.")
     permitted = action in ROLE_CAPABILITIES[principal]
     if not permitted:
         return Decision(False, False, "Role does not possess this capability.")
+    if risk in (Risk.HIGH, Risk.CRITICAL):
+        return Decision(False, True, "High-impact action requires explicit Founder approval.")
     if risk == Risk.GUARDED and not founder_approval:
         return Decision(False, True, "Guarded action requires Founder approval in this milestone.")
     return Decision(True, False, "Capability allowed by current policy.")
