@@ -22,10 +22,42 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       HUN_ALLOWED_ORIGINS: ${HUN_ALLOWED_ORIGINS:-http://localhost:3000}
       HUN_COOKIE_SECURE: ${HUN_COOKIE_SECURE:-true}
+      HUN_SANDBOX_SOCKET: /run/hun-sandbox/runner.sock
+    volumes:
+      - hun-sandbox-socket:/run/hun-sandbox
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
+      sandbox:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["python", "-m", "app.sandbox_runner"]
+    environment:
+      HUN_SANDBOX_SOCKET: /run/hun-sandbox/runner.sock
+    volumes:
+      - hun-sandbox-socket:/run/hun-sandbox
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,nr_inodes=1024
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    cpus: "0.75"
+    pids_limit: 64
+    init: true
+    restart: unless-stopped
+
+  postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -84,3 +116,4 @@ services:
 volumes:
   hun-postgres-data:
   hun-redis-data:
+  hun-sandbox-socket:
