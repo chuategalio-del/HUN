@@ -78,7 +78,7 @@ jobs:
           timeout_client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
           timeout_client.connect("/run/hun-sandbox/runner.sock")
           timeout_code = "import time; time.sleep(10)"
-          timeout_client.sendall(json.dumps({"request_id":"ci-timeout","language":"python","code":timeout_code}).encode() + b"\\n")
+          timeout_client.sendall(json.dumps({"request_id":"ci-timeout","language":"python","code":timeout_code}).encode() + b"\n")
           timeout_result = json.loads(timeout_client.makefile("rb").readline())
           assert timeout_result.get("timed_out") is True, timeout_result
           print("Sandbox wall-clock timeout enforced")
